@@ -12,7 +12,7 @@ import { supabase } from '../../js/supabase.js';
 import { activeCompanyId } from './payrollScope.js';
 import { num, todayIso, hhmmToMinutes, fmtDate, isoWeekday } from './payrollUtils.js';
 import { WORK_DAY_LABELS } from './payrollConfig.js';
-import { assertDateOpen, assertDateRangeOpen } from './periodLock.js';
+import { assertDateOpen, assertDateRangeOpen, assertPeriodOpen } from './periodLock.js';
 
 const DEFAULT_WORK_DAYS = [1, 2, 3, 4, 5];
 const ROUND_OPTIONS = [1, 5, 10, 15, 30];
@@ -130,6 +130,61 @@ function payload(data) {
     overtime_enabled: data.overtimeEnabled !== false,
     note: data.note || null,
   };
+}
+
+function monthsCovered(fromISO, toISO) {
+  const from = String(fromISO || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return [];
+  const hoy = new Date();
+  const today = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+  const end = /^\d{4}-\d{2}-\d{2}$/.test(String(toISO || '')) ? String(toISO).slice(0, 10) : today;
+  const out = [];
+  let y = Number(from.slice(0, 4));
+  let m = Number(from.slice(5, 7));
+  const endY = Number(end.slice(0, 4));
+  const endM = Number(end.slice(5, 7));
+  let guard = 0;
+  while ((y < endY || (y === endY && m <= endM)) && guard++ < 1200) {
+    out.push({ year: y, month: m, key: `${y}-${String(m).padStart(2, '0')}` });
+    m += 1;
+    if (m > 12) { m = 1; y += 1; }
+  }
+  return out;
+}
+
+function scheduleCalcSignature(s) {
+  const days = Array.from(new Set((s.workDays || []).map(Number))).sort((a, b) => a - b).join(',');
+  return [
+    String(s.entry || '').slice(0, 5),
+    String(s.exit || '').slice(0, 5),
+    num(s.breakMinutes),
+    days,
+    num(s.toleranceMinutes),
+    num(s.roundMinutes, 1),
+    s.tardinessEnabled !== false,
+    s.overtimeEnabled !== false,
+  ].join('|');
+}
+
+/**
+ * Solo bloquea meses cerrados cuya cobertura o configuración de cálculo cambia.
+ * Permite, por ejemplo, poner effectiveTo a un horario antiguo aunque meses
+ * anteriores ya cerrados sigan cubiertos igual.
+ */
+function assertScheduleUpdateOpen(oldSched, newSched) {
+  const oldMonths = monthsCovered(oldSched.effectiveFrom, oldSched.effectiveTo);
+  const newMonths = monthsCovered(newSched.effectiveFrom, newSched.effectiveTo);
+  const oldKeys = new Set(oldMonths.map((m) => m.key));
+  const newKeys = new Set(newMonths.map((m) => m.key));
+  const allKeys = new Set([...oldKeys, ...newKeys]);
+  const calcChanged = scheduleCalcSignature(oldSched) !== scheduleCalcSignature(newSched);
+  for (const key of allKeys) {
+    const was = oldKeys.has(key);
+    const now = newKeys.has(key);
+    if (was === now && (!was || !calcChanged)) continue;
+    const [y, mo] = key.split('-').map(Number);
+    assertPeriodOpen(y, mo);
+  }
 }
 
 export const scheduleService = {
@@ -277,10 +332,9 @@ export const scheduleService = {
   async update(id, patch) {
     const current = this.getById(id);
     if (!current) throw new Error('Horario no encontrado.');
-    this.assertScheduleMonthsOpen(current);
     const merged = { ...current, ...patch };
-    this.assertScheduleMonthsOpen(merged);
     validate(merged);
+    assertScheduleUpdateOpen(current, merged);
 
     const days = Array.from(new Set((merged.workDays || []).map(Number)));
     const conflict = cache.find(
@@ -305,7 +359,10 @@ export const scheduleService = {
   },
 
   async remove(id) {
-    this.assertScheduleMonthsOpen(this.getById(id));
+    const current = this.getById(id);
+    if (!current) throw new Error('Horario no encontrado.');
+    const removed = { ...current, effectiveFrom: '9999-12-31', effectiveTo: '9999-12-31' };
+    assertScheduleUpdateOpen(current, removed);
     const { error } = await supabase.from('payroll_work_schedules').delete().eq('id', id);
     if (error) throw new Error(error.message);
     await this.refresh();

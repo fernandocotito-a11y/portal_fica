@@ -148,7 +148,14 @@ export function renderAttendanceTab(root) {
         </div>
 
         <form data-sched-form novalidate style="margin-top:var(--space-4);border-top:1px solid var(--color-border);padding-top:var(--space-4);">
-          <h4 style="margin:0 0 var(--space-3);font-size:var(--font-size-md);" data-sched-form-title>Nuevo horario</h4>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);margin-bottom:var(--space-3);flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;">
+              <h4 style="margin:0;font-size:var(--font-size-md);" data-sched-form-title>Nuevo horario</h4>
+              <span class="chip chip--gold" data-sched-mode hidden>Editando</span>
+            </div>
+            <button type="button" class="btn btn--sm" data-sched-new>+ Nuevo horario</button>
+          </div>
+          <p class="text-muted" data-sched-edit-hint hidden style="margin:0 0 var(--space-3);font-size:var(--font-size-sm);">Estás editando este horario. Los cambios solo afectan meses abiertos o períodos donde la cobertura/configuración realmente cambie.</p>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3);">
             <div class="form-group"><label class="form-label">Vigente desde <span class="req">*</span></label><input class="form-input" type="date" data-sched-from /></div>
             <div class="form-group"><label class="form-label">Vigente hasta (opcional)</label><input class="form-input" type="date" data-sched-to /></div>
@@ -243,6 +250,10 @@ export function renderAttendanceTab(root) {
   const schedList = root.querySelector('[data-sched-list]');
   const schedForm = root.querySelector('[data-sched-form]');
   const schedFormTitle = root.querySelector('[data-sched-form-title]');
+  const schedMode = root.querySelector('[data-sched-mode]');
+  const schedEditHint = root.querySelector('[data-sched-edit-hint]');
+  const schedResetBtn = root.querySelector('[data-sched-reset]');
+  const schedSubmitBtn = root.querySelector('[data-sched-submit]');
   const schedFrom = root.querySelector('[data-sched-from]');
   const schedTo = root.querySelector('[data-sched-to]');
   const schedEntry = root.querySelector('[data-sched-entry]');
@@ -376,9 +387,33 @@ export function renderAttendanceTab(root) {
     excNote.value = '';
   }
 
+  function setScheduleFormMode(editing) {
+    schedMode.hidden = !editing;
+    schedEditHint.hidden = !editing;
+    schedResetBtn.textContent = editing ? 'Cancelar edición' : 'Limpiar';
+    schedSubmitBtn.textContent = editing ? 'Actualizar horario' : 'Guardar horario';
+    if (editing) {
+      schedForm.style.marginTop = 'var(--space-4)';
+      schedForm.style.border = '2px solid var(--color-gold)';
+      schedForm.style.borderRadius = 'var(--radius-md)';
+      schedForm.style.padding = 'var(--space-4)';
+      schedForm.style.background = 'var(--color-gold-soft)';
+      schedForm.style.borderTop = '2px solid var(--color-gold)';
+    } else {
+      schedForm.style.marginTop = 'var(--space-4)';
+      schedForm.style.border = '';
+      schedForm.style.borderTop = '1px solid var(--color-border)';
+      schedForm.style.borderRadius = '';
+      schedForm.style.padding = '';
+      schedForm.style.paddingTop = 'var(--space-4)';
+      schedForm.style.background = '';
+    }
+  }
+
   function resetScheduleForm() {
     editingScheduleId = null;
     schedFormTitle.textContent = 'Nuevo horario';
+    setScheduleFormMode(false);
     const current = scheduleService.current();
     const template = current || scheduleService.list()[0] || null;
     const today = todayIso();
@@ -409,6 +444,7 @@ export function renderAttendanceTab(root) {
   function fillScheduleForm(s) {
     editingScheduleId = s.id;
     schedFormTitle.textContent = 'Editar horario';
+    setScheduleFormMode(true);
     schedFrom.value = s.effectiveFrom;
     schedTo.value = s.effectiveTo;
     schedEntry.value = s.entry;
@@ -783,7 +819,7 @@ export function renderAttendanceTab(root) {
     }
   });
 
-  root.querySelector('[data-sched-new]').addEventListener('click', resetScheduleForm);
+  root.querySelectorAll('[data-sched-new]').forEach((btn) => btn.addEventListener('click', resetScheduleForm));
   root.querySelector('[data-sched-reset]').addEventListener('click', resetScheduleForm);
 
   schedForm.addEventListener('submit', async (e) => {
@@ -803,10 +839,11 @@ export function renderAttendanceTab(root) {
       note: schedNote.value.trim(),
     };
     try {
+      const wasEditing = !!editingScheduleId;
       const saved = editingScheduleId
         ? await scheduleService.update(editingScheduleId, data)
         : await scheduleService.create(data);
-      showToast('Horario guardado.');
+      showToast(wasEditing ? 'Horario actualizado.' : 'Horario creado.');
       renderScheduleList();
       renderScheduleBanner();
       render();
