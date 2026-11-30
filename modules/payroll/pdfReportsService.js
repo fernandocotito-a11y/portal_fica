@@ -52,33 +52,36 @@ function drawLogo(doc, company, x, y, maxW, maxH) {
 /** Dibuja la cabecera institucional y devuelve la coordenada Y siguiente. */
 function drawHeader(doc, company, title, subtitle = '') {
   const W = doc.internal.pageSize.getWidth();
+  const headerH = 82;
   doc.setFillColor(62, 39, 35);
-  doc.rect(0, 0, W, 64, 'F');
+  doc.rect(0, 0, W, headerH, 'F');
 
-  const logoW = drawLogo(doc, company, 40, 10, 44, 44);
-  const textX = 40 + (logoW ? logoW + 12 : 0);
-
+  const logoW = drawLogo(doc, company, 40, 11, 60, 60);
+  const textX = 40 + (logoW ? logoW + 14 : 0);
   const rightLimit = W - 220;
+
   doc.setTextColor(255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(14);
   const nameLines = doc.splitTextToSize(sanitizeText(company?.name || 'Empresa'), Math.max(120, rightLimit - textX)).slice(0, 2);
-  doc.text(nameLines, textX, 24);
-  const afterNameY = 24 + (nameLines.length - 1) * 12;
+  doc.text(nameLines, textX, 26);
+  const afterNameY = 26 + (nameLines.length - 1) * 13;
+
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  doc.text(`RUC: ${sanitizeText(company?.ruc || '—')}`, textX, afterNameY + 14);
+  doc.text(`RUC: ${sanitizeText(company?.ruc || '—')}`, textX, afterNameY + 18);
+
   if (subtitle) {
-    doc.setFontSize(8);
-    doc.text(sanitizeText(subtitle), textX, Math.min(56, afterNameY + 25));
+    doc.setFontSize(8.5);
+    doc.text(sanitizeText(subtitle), textX, afterNameY + 32);
   }
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   const titleLines = doc.splitTextToSize(title, 190);
-  doc.text(titleLines, W - 40, 28, { align: 'right' });
+  doc.text(titleLines, W - 40, 30, { align: 'right' });
   doc.setTextColor(26, 26, 26);
-  return 84;
+  return headerH + 22;
 }
 
 function drawSignatures(doc, y, leftLabel = 'Empleador', rightLabel = 'Trabajador') {
