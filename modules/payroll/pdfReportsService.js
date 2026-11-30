@@ -52,12 +52,12 @@ function drawLogo(doc, company, x, y, maxW, maxH) {
 /** Dibuja la cabecera institucional y devuelve la coordenada Y siguiente. */
 function drawHeader(doc, company, title, subtitle = '') {
   const W = doc.internal.pageSize.getWidth();
-  const headerH = 82;
+  const headerH = 96;
   doc.setFillColor(62, 39, 35);
   doc.rect(0, 0, W, headerH, 'F');
 
-  const logoW = drawLogo(doc, company, 40, 11, 60, 60);
-  const textX = 40 + (logoW ? logoW + 14 : 0);
+  const logoW = drawLogo(doc, company, 40, 10, 76, 76);
+  const textX = 40 + (logoW ? logoW + 16 : 0);
   const rightLimit = W - 220;
 
   doc.setTextColor(255);

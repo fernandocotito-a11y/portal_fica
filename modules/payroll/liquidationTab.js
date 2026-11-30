@@ -38,7 +38,7 @@ function documentHtml(liq, company) {
     ? row(`Gratificación trunca — ${escapeHtml(liq.gratificacion.semestre)} (${fmtDias(liq.gratificacion.mesesGrati)} meses)`, liq.gratificacion.monto)
     : row(`Gratificación trunca — no aplica (${escapeHtml(liq.regimen)})`, 0);
   const logo = company?.logo
-    ? `<img src="${company.logo}" alt="Logo" style="width:72px;height:72px;object-fit:contain;border-radius:8px;background:#fff;padding:4px;" />`
+    ? `<img src="${company.logo}" alt="Logo" style="width:96px;height:96px;object-fit:contain;border-radius:8px;background:#fff;padding:4px;" />`
     : '';
 
   return `
