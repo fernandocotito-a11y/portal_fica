@@ -190,7 +190,7 @@ export const accountStatementService = {
         comprobante: p.comprobante || '',
       }));
 
-    const loans = payments.filter((p) => p.tipo === 'adelanto');
+    const loans = payments.filter((p) => p.tipo === 'adelanto' || p.tipo === 'quincena');
 
     /* ------------------------------ Préstamos --------------------------- */
     const prestamos = loanService.list(employeeId).map((l) => {

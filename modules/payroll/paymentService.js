@@ -11,6 +11,7 @@ let cache = [];
 
 export const PAYMENT_TYPES = [
   { value: 'adelanto', label: 'Adelanto (anticipo)' },
+  { value: 'quincena', label: 'Quincena' },
   { value: 'total', label: 'Pago total' },
 ];
 
@@ -55,11 +56,11 @@ export const paymentService = {
   forMonth(employeeId, year, month) {
     return cache.filter((p) => p.employeeId === employeeId && p.year === year && p.month === month);
   },
-  /** Descuentos del mes (solo los "adelantos" se descuentan de la planilla). */
+  /** Descuentos del mes (adelantos y quincenas se descuentan de la planilla). */
   sumDeductionsFor(employeeId, year, month) {
     return round2(
       this.forMonth(employeeId, year, month)
-        .filter((p) => p.tipo === 'adelanto')
+        .filter((p) => p.tipo === 'adelanto' || p.tipo === 'quincena')
         .reduce((s, p) => s + num(p.monto), 0)
     );
   },

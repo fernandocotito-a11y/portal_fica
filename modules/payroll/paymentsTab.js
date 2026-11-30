@@ -19,7 +19,7 @@ export function renderPaymentsTab(root) {
       <div class="card__header">
         <div>
           <h3 class="card__title">Pagos y Adelantos</h3>
-          <p class="card__subtitle">Los adelantos y cuotas de préstamo se descuentan automáticamente en la planilla.</p>
+          <p class="card__subtitle">Los adelantos, quincenas y cuotas de préstamo se descuentan automáticamente en la planilla.</p>
         </div>
       </div>
       <div class="card__body">
