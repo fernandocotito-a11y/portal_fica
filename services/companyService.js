@@ -68,6 +68,7 @@ export const companyService = {
       regimen_laboral: fields.regimen_laboral || 'general',
       agente_retencion: !!fields.agente_retencion,
       agente_percepcion: !!fields.agente_percepcion,
+      logo: fields.logo || null,
     };
     const { data, error } = await supabase
       .from('companies')

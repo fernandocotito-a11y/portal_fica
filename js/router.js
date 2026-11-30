@@ -56,7 +56,7 @@ const routes = [
     guard: 'auth',
     adminOnly: true,
     company: true,
-    loader: () => import('../modules/companies/companies.js'),
+    loader: () => import('../modules/companies/companies.js?v=company-logo'),
   },
   {
     pattern: /^\/parametros\/?$/,
@@ -69,7 +69,7 @@ const routes = [
     guard: 'auth',
     company: true,
     permission: 'planillas',
-    loader: () => import('../modules/payroll/payrollView.js?v=pay-quincena2'),
+    loader: () => import('../modules/payroll/payrollView.js?v=pay-pdf-logo'),
   },
   {
     pattern: /^\/compras\/?$/,

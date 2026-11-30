@@ -25,6 +25,7 @@ export default {
   render(container) {
     let editingId = null;
     let searchTerm = '';
+    let logoDataUrl = '';
 
     container.innerHTML = `
       <div class="page-heading">
@@ -78,6 +79,22 @@ export default {
               <label class="form-label">RUC <span class="req">*</span></label>
               <input class="form-input" name="ruc" inputmode="numeric" maxlength="11" placeholder="11 dígitos" data-ruc />
               <span class="field-error" data-error-ruc></span>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Logo de la empresa</label>
+              <div style="display:flex;gap:var(--space-3);align-items:flex-start;flex-wrap:wrap;">
+                <div data-logo-preview style="width:72px;height:72px;border:1px dashed var(--color-border);border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center;background:var(--color-surface-alt);overflow:hidden;flex-shrink:0;">
+                  <span class="text-muted" style="font-size:11px;text-align:center;padding:4px;">Sin logo</span>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:var(--space-2);">
+                  <input class="form-input" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-logo-input />
+                  <div style="display:flex;gap:var(--space-2);flex-wrap:wrap;">
+                    <button type="button" class="btn btn--sm" data-logo-remove hidden>Quitar logo</button>
+                  </div>
+                  <p class="form-hint" style="margin:0;">PNG, JPG, WEBP o SVG. Se usará en boletas y liquidaciones PDF.</p>
+                </div>
+              </div>
             </div>
 
             <div class="form-group">
@@ -168,6 +185,9 @@ export default {
     const activeInput = container.querySelector('[data-active]');
     const nameError = container.querySelector('[data-error-name]');
     const rucError = container.querySelector('[data-error-ruc]');
+    const logoPreview = container.querySelector('[data-logo-preview]');
+    const logoInput = container.querySelector('[data-logo-input]');
+    const logoRemoveBtn = container.querySelector('[data-logo-remove]');
 
     /* --------------------------- Helpers ------------------------------- */
     function filteredCompanies() {
@@ -194,6 +214,58 @@ export default {
       return chips.join('');
     }
 
+    function renderLogoPreview(url) {
+      logoDataUrl = url || '';
+      if (logoDataUrl) {
+        logoPreview.innerHTML = `<img src="${logoDataUrl}" alt="Logo" style="width:100%;height:100%;object-fit:contain;" />`;
+        logoRemoveBtn.hidden = false;
+      } else {
+        logoPreview.innerHTML = '<span class="text-muted" style="font-size:11px;text-align:center;padding:4px;">Sin logo</span>';
+        logoRemoveBtn.hidden = true;
+      }
+      logoInput.value = '';
+    }
+
+    function readLogoFile(file) {
+      return new Promise((resolve, reject) => {
+        if (!file) return resolve('');
+        if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type)) {
+          return reject(new Error('Formato no soportado. Usa PNG, JPG, WEBP o SVG.'));
+        }
+        const maxBytes = 1.5 * 1024 * 1024;
+        if (file.size > maxBytes) {
+          return reject(new Error('El logo es muy pesado. Usa una imagen menor a 1.5 MB.'));
+        }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('No se pudo leer el archivo.'));
+        reader.onload = () => {
+          const src = String(reader.result || '');
+          const img = new Image();
+          img.onerror = () => reject(new Error('No se pudo procesar la imagen.'));
+          img.onload = () => {
+            const max = 400;
+            let { width, height } = img || {};
+            width = Number(width) || 400;
+            height = Number(height) || 400;
+            if (width > max || height > max) {
+              const scale = Math.min(max / width, max / height);
+              width = Math.round(width * scale);
+              height = Math.round(height * scale);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, width, height);
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/png'));
+          };
+          img.src = src;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
     function renderTable() {
       const companies = filteredCompanies();
       countEl.textContent = `Mostrando ${companies.length} de ${companyService.list().length} empresas`;
@@ -218,7 +290,7 @@ export default {
             <tr>
               <td>
                 <div class="table__cell-user">
-                  <span class="table__avatar" style="background:linear-gradient(135deg,var(--color-gold),var(--color-gold-bright));">${escapeHtml(initials(c.name))}</span>
+                  <span class="table__avatar" style="${c.logo ? 'background:#fff;padding:2px;overflow:hidden;' : 'background:linear-gradient(135deg,var(--color-gold),var(--color-gold-bright));'}">${c.logo ? `<img src="${escapeHtml(c.logo)}" alt="" style="width:100%;height:100%;object-fit:contain;" />` : escapeHtml(initials(c.name))}</span>
                   <div>
                     <div class="table__name">${escapeHtml(c.name)}</div>
                     <div class="table__email">${escapeHtml(
@@ -274,6 +346,7 @@ export default {
       percepcionInput.checked = false;
       activeGroup.hidden = true;
       activeInput.checked = true;
+      renderLogoPreview('');
       updateSociedadVisibility();
       modal.showModal();
       nameInput.focus();
@@ -297,6 +370,7 @@ export default {
       percepcionInput.checked = !!c.agente_percepcion;
       activeGroup.hidden = false;
       activeInput.checked = c.active;
+      renderLogoPreview(c.logo || '');
       updateSociedadVisibility();
       modal.showModal();
       nameInput.focus();
@@ -354,6 +428,22 @@ export default {
     });
     tipoSelect.addEventListener('change', updateSociedadVisibility);
 
+    logoInput.addEventListener('change', async () => {
+      const file = logoInput.files && logoInput.files[0];
+      if (!file) return;
+      try {
+        const dataUrl = await readLogoFile(file);
+        renderLogoPreview(dataUrl);
+      } catch (err) {
+        showToast(err.message, 'error');
+        logoInput.value = '';
+      }
+    });
+
+    logoRemoveBtn.addEventListener('click', () => {
+      renderLogoPreview('');
+    });
+
     searchInput.addEventListener('input', () => {
       searchTerm = searchInput.value;
       renderTable();
@@ -373,6 +463,7 @@ export default {
         regimen_laboral: laborSelect.value,
         agente_retencion: retencionInput.checked,
         agente_percepcion: percepcionInput.checked,
+        logo: logoDataUrl || null,
       };
       submitBtn.disabled = true;
 

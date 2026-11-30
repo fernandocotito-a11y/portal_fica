@@ -19,6 +19,7 @@ create table if not exists public.companies (
   afectacion_igv text not null default 'general',        -- general | amazonia | igv_justo
   agente_retencion boolean not null default false,
   agente_percepcion boolean not null default false,
+  logo text,
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
@@ -30,7 +31,8 @@ alter table public.companies
   add column if not exists regimen_tributario text not null default 'RG',
   add column if not exists afectacion_igv text not null default 'general',
   add column if not exists agente_retencion boolean not null default false,
-  add column if not exists agente_percepcion boolean not null default false;
+  add column if not exists agente_percepcion boolean not null default false,
+  add column if not exists logo text;
 
 -- 2) Tabla de perfiles (1:1 con auth.users) ---------------------------------
 create table if not exists public.profiles (
