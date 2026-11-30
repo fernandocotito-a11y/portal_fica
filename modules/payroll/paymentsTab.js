@@ -54,6 +54,22 @@ export function renderPaymentsTab(root) {
   const addBtn = root.querySelector('[data-add]');
   const cancelBtn = root.querySelector('[data-cancel]');
 
+  function syncTipoOptions() {
+    const allowQuincena = conceptoCat.value === 'sueldo';
+    const keep = tipoSel.value;
+    tipoSel.innerHTML = PAYMENT_TYPES
+      .filter((t) => allowQuincena || t.value !== 'quincena')
+      .map((t) => `<option value="${t.value}">${escapeHtml(t.label)}</option>`)
+      .join('');
+    if (keep && Array.from(tipoSel.options).some((o) => o.value === keep)) {
+      tipoSel.value = keep;
+    } else if (!allowQuincena && keep === 'quincena') {
+      tipoSel.value = 'adelanto';
+    }
+  }
+
+  conceptoCat.addEventListener('change', syncTipoOptions);
+
   function employees() {
     return payrollService.listEmployees().filter((e) => e.active !== false);
   }
@@ -73,6 +89,7 @@ export function renderPaymentsTab(root) {
     cancelBtn.hidden = true;
     empSel.value = '';
     conceptoCat.value = PAYMENT_CONCEPTS[0].value;
+    syncTipoOptions();
     tipoSel.value = 'adelanto';
     conceptoI.value = '';
     montoI.value = '0';
@@ -96,7 +113,16 @@ export function renderPaymentsTab(root) {
       conceptoCat.value = 'otro';
       conceptoI.value = p.concepto || '';
     }
-    tipoSel.value = p.tipo || 'adelanto';
+    syncTipoOptions();
+    if (p.tipo === 'quincena' && !Array.from(tipoSel.options).some((o) => o.value === 'quincena')) {
+      const opt = document.createElement('option');
+      opt.value = 'quincena';
+      opt.textContent = 'Quincena';
+      tipoSel.appendChild(opt);
+    }
+    tipoSel.value = (p.tipo && Array.from(tipoSel.options).some((o) => o.value === p.tipo))
+      ? p.tipo
+      : 'adelanto';
     montoI.value = p.monto;
   }
 
@@ -133,6 +159,10 @@ export function renderPaymentsTab(root) {
     if (num(montoI.value) <= 0) { showToast('Ingresa un monto válido.', 'error'); return; }
     const c = PAYMENT_CONCEPTS.find((x) => x.value === conceptoCat.value);
     const concepto = conceptoCat.value === 'otro' ? conceptoI.value.trim() : (c ? c.label : '');
+    if (tipoSel.value === 'quincena' && conceptoCat.value !== 'sueldo') {
+      showToast('La quincena solo aplica para el concepto Sueldo / remuneración.', 'error');
+      return;
+    }
     const data = { employeeId: empSel.value, year: num(yearI.value), month: num(monthSel.value), tipo: tipoSel.value, concepto, monto: num(montoI.value) };
     try {
       if (editingId) { await paymentService.update(editingId, data); showToast('Registro actualizado.'); }
