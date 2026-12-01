@@ -498,20 +498,14 @@ export function render(root) {
       });
 
       const companyRuc = String(company.ruc || '').replace(/\D/g, '');
-      const fileRucs = [...new Set(
-        res.records.map((r) => String(r.receptor_ruc || r.agente_ruc || '').replace(/\D/g, '')).filter((r) => r.length === 11)
-      )];
-      if (companyRuc && fileRucs.length && !fileRucs.includes(companyRuc)) {
+      const agenteRucs = [...new Set(res.records.map((r) => String(r.agente_ruc || '').replace(/\D/g, '')).filter((r) => r.length === 11))];
+      const receptorRucs = [...new Set(res.records.map((r) => String(r.receptor_ruc || '').replace(/\D/g, '')).filter((r) => r.length === 11))];
+      const allRucs = [...new Set([...agenteRucs, ...receptorRucs])];
+      const companyInFile = !companyRuc || agenteRucs.includes(companyRuc) || receptorRucs.includes(companyRuc);
+      if (companyRuc && allRucs.length && !companyInFile) {
         state.parsed = null;
-        state.importStatus = `El archivo pertenece a otro RUC receptor (${fileRucs.join(', ')}) y no coincide con la empresa activa (${companyRuc}). No se importó.`;
+        state.importStatus = `El archivo pertenece a otro RUC (${allRucs.join(', ')}) y no coincide con la empresa activa (${companyRuc}). No se importó.`;
         showToast(`RUC del archivo no coincide con la empresa activa (${companyRuc}).`, 'error');
-        renderContent();
-        return;
-      }
-      if (companyRuc && fileRucs.length > 1) {
-        state.parsed = null;
-        state.importStatus = `El archivo contiene múltiples RUC receptores (${fileRucs.join(', ')}). Verifica el archivo antes de importar.`;
-        showToast('El archivo contiene múltiples RUC receptores.', 'error');
         renderContent();
         return;
       }
