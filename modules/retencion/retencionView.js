@@ -496,6 +496,26 @@ export function render(root) {
           if (el) el.textContent = msg || '';
         },
       });
+
+      const companyRuc = String(company.ruc || '').replace(/\D/g, '');
+      const fileRucs = [...new Set(
+        res.records.map((r) => String(r.agente_ruc || '').replace(/\D/g, '')).filter((r) => r.length === 11)
+      )];
+      if (companyRuc && fileRucs.length && !fileRucs.includes(companyRuc)) {
+        state.parsed = null;
+        state.importStatus = `El archivo pertenece a otro RUC (${fileRucs.join(', ')}) y no coincide con la empresa activa (${companyRuc}). No se importó.`;
+        showToast(`RUC del archivo no coincide con la empresa activa (${companyRuc}).`, 'error');
+        renderContent();
+        return;
+      }
+      if (companyRuc && fileRucs.length > 1) {
+        state.parsed = null;
+        state.importStatus = `El archivo contiene múltiples RUC de agente (${fileRucs.join(', ')}). Verifica el archivo antes de importar.`;
+        showToast('El archivo contiene múltiples RUC de agente.', 'error');
+        renderContent();
+        return;
+      }
+
       state.parsed = res;
       state.importStatus = '';
       renderContent();

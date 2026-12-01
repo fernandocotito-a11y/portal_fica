@@ -484,6 +484,7 @@ export function render(root) {
     const warnings = [];
     const fileNames = [];
     const seen = new Set();
+    const fileRucs = new Set();
     let duplicates = 0;
     try {
       for (const file of files) {
@@ -494,12 +495,24 @@ export function render(root) {
         fileNames.push(file.name);
         const parsed = parseHonorariosTxt(await readFileBytes(file), file.name);
         (parsed.warnings || []).forEach((w) => warnings.push(w));
+        if (parsed.companyRuc) fileRucs.add(String(parsed.companyRuc).replace(/\D/g, ''));
         for (const rec of parsed.records) {
           if (seen.has(rec.dedupe_key)) { duplicates += 1; continue; }
           seen.add(rec.dedupe_key);
           records.push(rec);
         }
       }
+
+      const companyRuc = String(company.ruc || '').replace(/\D/g, '');
+      const rucs = [...fileRucs].filter((r) => r.length === 11);
+      if (companyRuc && rucs.length && !rucs.includes(companyRuc)) {
+        state.rheParsed = null;
+        state.rheStatus = `El archivo pertenece a otro RUC (${rucs.join(', ')}) y no coincide con la empresa activa (${companyRuc}). No se importó.`;
+        showToast(`RUC del archivo no coincide con la empresa activa (${companyRuc}).`, 'error');
+        renderContent();
+        return;
+      }
+
       state.rheParsed = { records, warnings: [...new Set(warnings)], fileNames, duplicates };
       state.rheStatus = '';
     } catch (err) {

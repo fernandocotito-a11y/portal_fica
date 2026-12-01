@@ -83,14 +83,14 @@ const routes = [
     guard: 'auth',
     company: true,
     permission: 'retenciones',
-    loader: () => import('../modules/retencion/retencionView.js?v=ret-clear-month'),
+    loader: () => import('../modules/retencion/retencionView.js?v=ret-ruc-validate'),
   },
   {
     pattern: /^\/honorarios\/?$/,
     guard: 'auth',
     company: true,
     permission: 'honorarios',
-    loader: () => import('../modules/honorarios/honorariosView.js?v=rhe-fechas-texto'),
+    loader: () => import('../modules/honorarios/honorariosView.js?v=rhe-ruc-validate'),
   },
   {
     pattern: /^\/sire\/?$/,

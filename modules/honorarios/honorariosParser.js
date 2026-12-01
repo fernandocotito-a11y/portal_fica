@@ -204,8 +204,14 @@ export function parseHonorariosTxt(text, fileName = '') {
     .filter((cells) => cells.some((c) => String(c).trim() !== ''));
 
   const headerIndex = findHeaderIndex(rows);
+  // RUC del receptor/empresa suele aparecer en líneas previas al encabezado.
+  const preHeaderText = rows.slice(0, headerIndex >= 0 ? headerIndex : Math.min(rows.length, 10))
+    .flat().map((c) => String(c ?? '')).join(' ');
+  const rucMatch = preHeaderText.match(/\bRUC\b[^0-9]{0,20}(\d{11})/i) || preHeaderText.match(/\b(\d{11})\b/);
+  const fileNameRuc = String(fileName || '').match(/\b(\d{11})\b/);
+  const companyRuc = rucMatch ? rucMatch[1] : (fileNameRuc ? fileNameRuc[1] : '');
   if (headerIndex < 0) {
-    return { records: [], warnings: [...warnings, 'No se encontró el encabezado "Renta Bruta" ni "Fecha de Emisión".'] };
+    return { records: [], warnings: [...warnings, 'No se encontró el encabezado "Renta Bruta" ni "Fecha de Emisión".'], companyRuc };
   }
   const header = rows[headerIndex];
   const idx = mapColumns(header);
@@ -282,7 +288,7 @@ export function parseHonorariosTxt(text, fileName = '') {
     records.push(rec);
   }
 
-  return { records, warnings: [...new Set(warnings)] };
+  return { records, warnings: [...new Set(warnings)], companyRuc };
 }
 
 export default { parseHonorariosTxt, dedupeKey };
