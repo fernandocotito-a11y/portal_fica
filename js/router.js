@@ -83,7 +83,7 @@ const routes = [
     guard: 'auth',
     company: true,
     permission: 'retenciones',
-    loader: () => import('../modules/retencion/retencionView.js?v=ret-clear-fix'),
+    loader: () => import('../modules/retencion/retencionView.js?v=ret-clear-month'),
   },
   {
     pattern: /^\/honorarios\/?$/,
