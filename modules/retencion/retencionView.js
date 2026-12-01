@@ -199,6 +199,7 @@ export function render(root) {
             <p class="card__subtitle" data-filter-count>${filteredRows(kind).length} registro(s)</p>
           </div>
           <div style="display:flex;gap:var(--space-2);flex-wrap:wrap;">
+            <button type="button" class="btn" data-clear-period title="Eliminar todos los registros de este tipo y período" style="color:var(--color-danger);border-color:var(--color-danger);">${ICONS.trash} Eliminar período</button>
             <button type="button" class="btn" data-export-621 title="Archivo plano para importar en la casilla ${kind === 'percepcion' ? '171' : '179'} del FV 621">${ICONS.arrowRight} TXT FV 621</button>
             <button type="button" class="btn" data-export-excel>${ICONS.arrowRight} Exportar Excel</button>
             <button type="button" class="btn" data-export>${ICONS.arrowRight} Exportar CSV</button>
@@ -649,8 +650,33 @@ export function render(root) {
     if (e.target.closest('[data-clear-filters]')) {
       state.search = '';
       state.estado = '';
-      state.period = CURRENT_PERIOD;
+      state.page = 1;
       renderContent();
+      return;
+    }
+
+    if (e.target.closest('[data-clear-period]')) {
+      const kind = state.tab;
+      const period = state.period;
+      const rows = retencionService.list(kind, { period });
+      if (!rows.length) {
+        showToast('No hay registros para eliminar en este período.', 'info');
+        return;
+      }
+      const ok = await confirmDialog({
+        title: 'Eliminar registros del período',
+        message: `¿Eliminar ${rows.length} registro(s) de ${kindLabel(kind).toLowerCase()} de ${periodLabel(period)}? Esta acción no se puede deshacer.`,
+        confirmText: 'Eliminar',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        const removed = await retencionService.removeByPeriod(kind, period);
+        showToast(`Se eliminaron ${removed} registro(s).`);
+        renderContent();
+      } catch (err) {
+        showToast(err.message || String(err), 'error');
+      }
       return;
     }
 

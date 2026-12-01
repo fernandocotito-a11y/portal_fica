@@ -242,6 +242,28 @@ export const retencionService = {
     return ids.length;
   },
 
+  async removeByPeriod(kind, period) {
+    const companyId = cid();
+    if (!companyId) throw new Error('No hay empresa activa.');
+    await detectMode();
+    const ids = records
+      .filter((r) => (!kind || r.kind === kind) && (!period || r.period === period))
+      .map((r) => r.id);
+    if (!ids.length) return 0;
+    if (mode === 'local') {
+      const prev = records;
+      const idSet = new Set(ids);
+      records = records.filter((r) => !idSet.has(r.id));
+      try { saveLocal(companyId); } catch (err) { records = prev; throw err; }
+      return ids.length;
+    }
+    const { error } = await supabase.from('tax_retention_records').delete().in('id', ids);
+    if (error) throw new Error(error.message);
+    const idSet = new Set(ids);
+    records = records.filter((r) => !idSet.has(r.id));
+    return ids.length;
+  },
+
   summary(kind, period) {
     const rows = this.list(kind, { period });
     const comprobantes = new Set(rows.map((r) => `${r.comprobante_serie}|${r.comprobante_numero}`));
