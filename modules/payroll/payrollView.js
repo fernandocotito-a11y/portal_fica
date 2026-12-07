@@ -28,7 +28,7 @@ import { renderPaymentsTab } from './paymentsTab.js';
 import { renderLoansTab } from './loansTab.js';
 import { renderBenefitsTab } from './benefitsTab.js';
 import { renderLiquidationTab } from './liquidationTab.js';
-import { renderExportTab } from './exportTab.js';
+import { renderExportTab } from './exportTab.js?v=afpnet-xlsx';
 import { renderAuditTab } from './auditTab.js';
 import { renderAfpTab } from './afpTab.js';
 import { afpRatesService } from './afpRatesService.js';

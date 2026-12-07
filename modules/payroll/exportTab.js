@@ -12,7 +12,7 @@ import { getBaseSalary } from './salaryHistoryService.js';
 import { attendanceService } from './attendanceService.js';
 import { accountStatementService } from './accountStatementService.js';
 import { sunatExporterService } from './sunatExporterService.js';
-import { afpnetExporterService } from './afpnetExporterService.js';
+import { afpnetExporterService } from './afpnetExporterService.js?v=afpnet-xlsx';
 import { bankingService } from './bankingService.js';
 import { pdfReportsService } from './pdfReportsService.js';
 import { MESES } from './payrollConfig.js';
@@ -54,7 +54,7 @@ export function renderExportTab(root) {
         <div style="display:flex;gap:var(--space-3);flex-wrap:wrap;margin-bottom:var(--space-4);">
           <button type="button" class="btn btn--primary" data-exp="jor">${ICONS.arrowRight} PLAME .jor</button>
           <button type="button" class="btn btn--primary" data-exp="rem">${ICONS.arrowRight} PLAME .rem</button>
-          <button type="button" class="btn" data-exp="afpnet">${ICONS.arrowRight} AFPnet .txt</button>
+          <button type="button" class="btn" data-exp="afpnet">${ICONS.arrowRight} AFP Net .xlsx</button>
           <button type="button" class="btn" data-exp="bank">${ICONS.arrowRight} TXT bancario (haberes)</button>
           <button type="button" class="btn btn--gold" data-exp="zip">${ICONS.arrowRight} Boletas PDF (ZIP)</button>
           <label class="checkbox" style="align-self:center;">
@@ -391,7 +391,12 @@ export function renderExportTab(root) {
       try {
         if (kind === 'jor') { sunatExporterService.downloadJor(rows, period()); showToast('Archivo .jor generado.'); }
         else if (kind === 'rem') { sunatExporterService.downloadRem(rows, period()); showToast('Archivo .rem generado.'); }
-        else if (kind === 'afpnet') { const w = afpnetExporterService.download(rows, period()); showToast(w.length ? `AFPnet generado con ${w.length} aviso(s).` : 'AFPnet generado.', w.length ? 'info' : 'success'); }
+        else if (kind === 'afpnet') {
+          const res = await afpnetExporterService.download(rows, period(), company);
+          const warnings = res?.warnings || [];
+          if (res?.count) showToast(warnings.length ? `AFP Net generado con ${warnings.length} aviso(s).` : 'AFP Net generado.', warnings.length ? 'info' : 'success');
+          else showToast(warnings[0] || 'No se generó el archivo AFP Net.', 'error');
+        }
         else if (kind === 'bank') { const w = bankingService.downloadHaberes(rows, period(), { useCci }); showToast(w.length ? `TXT bancario con ${w.length} aviso(s).` : 'TXT bancario generado.', w.length ? 'info' : 'success'); }
         else if (kind === 'zip') { btn.disabled = true; await pdfReportsService.downloadMassPayslipsZip(rows, period(), company); showToast('Boletas PDF generadas (ZIP).'); btn.disabled = false; }
       } catch (err) {
