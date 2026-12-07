@@ -63,6 +63,18 @@ export function renderExportTab(root) {
             <span>Usar CCI interbancario</span>
           </label>
         </div>
+
+        <div style="margin-bottom:var(--space-4);">
+          <div style="display:flex;gap:var(--space-2);align-items:center;margin-bottom:var(--space-2);flex-wrap:wrap;">
+            <strong style="font-size:var(--font-size-sm);">Trabajadores a exportar</strong>
+            <button type="button" class="btn btn--sm" data-sel-all>Todos</button>
+            <button type="button" class="btn btn--sm" data-sel-none>Ninguno</button>
+            <span class="text-muted" style="font-size:var(--font-size-xs);" data-sel-count></span>
+          </div>
+          <div data-worker-pick style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px 12px;max-height:180px;overflow:auto;padding:var(--space-3);background:var(--color-cream);border:1px solid var(--color-border);border-radius:var(--radius-md);"></div>
+          <p class="text-muted" style="font-size:var(--font-size-xs);margin-top:var(--space-2);">Solo se muestran colaboradores activos en el período seleccionado. Marca los que deseas incluir en la exportación.</p>
+        </div>
+
         <div style="background:var(--color-cream);border:1px solid var(--color-border);border-radius:var(--radius-md);padding:var(--space-4);">
           <strong style="font-size:var(--font-size-sm);">Auditoría previa</strong>
           <div data-audit style="font-size:var(--font-size-sm);margin-top:var(--space-2);"></div>
@@ -92,16 +104,42 @@ export function renderExportTab(root) {
   const stmtEmp = root.querySelector('[data-stmt-emp]');
   const stmtYearSel = root.querySelector('[data-stmt-year]');
   const stmtEl = root.querySelector('[data-stmt]');
+  const workerPick = root.querySelector('[data-worker-pick]');
+  const selCount = root.querySelector('[data-sel-count]');
   const period = () => ({ year, month });
   const company = authService.activeCompany ? authService.activeCompany() : null;
+  let selectedIds = new Set();
 
   function employees() {
     return payrollService.listEmployees().filter((e) => e.active !== false);
   }
 
+  function periodEmployees() {
+    return employees().filter((emp) => inPeriod(emp, year, month));
+  }
+
+  function renderWorkerPicker() {
+    const list = periodEmployees();
+    const validIds = new Set(list.map((e) => e.id));
+    selectedIds = new Set([...selectedIds].filter((id) => validIds.has(id)));
+    if (selectedIds.size === 0 && list.length) selectedIds = new Set(list.map((e) => e.id));
+    workerPick.innerHTML = list.length
+      ? list.map((emp) => `
+        <label class="checkbox" style="align-items:flex-start;gap:8px;">
+          <input type="checkbox" data-pick-emp value="${escapeHtml(emp.id)}" ${selectedIds.has(emp.id) ? 'checked' : ''} />
+          <span class="checkbox__box">${ICONS.check}</span>
+          <span style="font-size:var(--font-size-sm);line-height:1.3;">
+            ${escapeHtml(emp.name || '—')}
+            <span class="text-muted" style="display:block;font-size:var(--font-size-xs);">${escapeHtml(emp.docNumber || '')} · ${escapeHtml(emp.pensionType || '')}</span>
+          </span>
+        </label>`).join('')
+      : `<span class="text-muted" style="font-size:var(--font-size-sm);">No hay colaboradores activos en este período.</span>`;
+    selCount.textContent = `${selectedIds.size} de ${list.length} seleccionado(s)`;
+  }
+
   function buildRows() {
-    return employees()
-      .filter((emp) => inPeriod(emp, year, month))
+    return periodEmployees()
+      .filter((emp) => selectedIds.has(emp.id))
       .map((emp) => ({
       employee: emp,
       calc: calcRow(emp, payrollService.deriveMonthInputs(emp, year, month), year, month),
@@ -381,9 +419,32 @@ export function renderExportTab(root) {
   }
 
   /* ------------------------------ Eventos ------------------------------- */
-  yearSel.addEventListener('change', () => { year = Number(yearSel.value); audit(); });
-  monthSel.addEventListener('change', () => { month = Number(monthSel.value); audit(); });
-  cciI.addEventListener('change', () => { useCci = cciI.checked; audit(); });
+  function refreshPeriod() {
+    selectedIds = new Set(periodEmployees().map((e) => e.id));
+    renderWorkerPicker();
+    audit();
+  }
+
+  yearSel.addEventListener('change', () => { year = Number(yearSel.value); refreshPeriod(); });
+  monthSel.addEventListener('change', () => { month = Number(monthSel.value); refreshPeriod(); });
+  root.querySelector('[data-sel-all]').addEventListener('click', () => {
+    selectedIds = new Set(periodEmployees().map((e) => e.id));
+    renderWorkerPicker();
+    audit();
+  });
+  root.querySelector('[data-sel-none]').addEventListener('click', () => {
+    selectedIds = new Set();
+    renderWorkerPicker();
+    audit();
+  });
+  workerPick.addEventListener('change', (e) => {
+    const cb = e.target.closest('[data-pick-emp]');
+    if (!cb) return;
+    if (cb.checked) selectedIds.add(cb.value);
+    else selectedIds.delete(cb.value);
+    selCount.textContent = `${selectedIds.size} de ${periodEmployees().length} seleccionado(s)`;
+    audit();
+  });
 
   root.querySelectorAll('[data-exp]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -422,7 +483,7 @@ export function renderExportTab(root) {
     }
   });
 
+  refreshPeriod();
   fillStatementSelectors();
   renderStatement();
-  audit();
 }
