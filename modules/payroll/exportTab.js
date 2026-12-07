@@ -7,7 +7,7 @@
    - Estado de cuenta individual por colaborador (histórico anual).
    ========================================================================== */
 
-import { payrollService, calcRow } from './payrollService.js';
+import { payrollService, calcRow, inPeriod } from './payrollService.js';
 import { getBaseSalary } from './salaryHistoryService.js';
 import { attendanceService } from './attendanceService.js';
 import { accountStatementService } from './accountStatementService.js';
@@ -100,7 +100,9 @@ export function renderExportTab(root) {
   }
 
   function buildRows() {
-    return employees().map((emp) => ({
+    return employees()
+      .filter((emp) => inPeriod(emp, year, month))
+      .map((emp) => ({
       employee: emp,
       calc: calcRow(emp, payrollService.deriveMonthInputs(emp, year, month), year, month),
       attendance: attendanceService.summarize(emp.id, year, month, getBaseSalary(emp, year, month)),
