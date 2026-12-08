@@ -30,6 +30,7 @@ import { renderBenefitsTab } from './benefitsTab.js';
 import { renderLiquidationTab } from './liquidationTab.js';
 import { renderExportTab } from './exportTab.js?v=afpnet-pick';
 import { renderAuditTab } from './auditTab.js';
+import { renderPlameTab } from './plameTab.js';
 import { renderAfpTab } from './afpTab.js';
 import { afpRatesService } from './afpRatesService.js';
 import { paramsService } from './paramsService.js';
@@ -741,6 +742,7 @@ const TABS = [
   { key: 'loans', label: 'Préstamos' },
   { key: 'benefits', label: 'CTS y Gratificaciones' },
   { key: 'liquidation', label: 'Liquidaciones (LBS)' },
+  { key: 'plame', label: 'PLAME' },
   { key: 'export', label: 'Exportaciones y Reportes' },
   { key: 'audit', label: 'Auditoría y Cierre Contable' },
   { key: 'afp', label: 'Parámetros AFP' },
@@ -781,6 +783,7 @@ export default {
       else if (key === 'loans') renderLoansTab(content);
       else if (key === 'benefits') renderBenefitsTab(content);
       else if (key === 'liquidation') renderLiquidationTab(content);
+      else if (key === 'plame') renderPlameTab(content);
       else if (key === 'export') renderExportTab(content);
       else if (key === 'audit') renderAuditTab(content);
       else if (key === 'afp') renderAfpTab(content);

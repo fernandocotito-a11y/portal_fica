@@ -69,7 +69,7 @@ const routes = [
     guard: 'auth',
     company: true,
     permission: 'planillas',
-    loader: () => import('../modules/payroll/payrollView.js?v=pay-afpnet-pick'),
+    loader: () => import('../modules/payroll/payrollView.js?v=pay-plame-tab'),
   },
   {
     pattern: /^\/compras\/?$/,
