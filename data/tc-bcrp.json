@@ -5,10 +5,10 @@
     "venta": "PD04640PD"
   },
   "rule": "Días no laborables (fines de semana y feriados) toman el último día hábil anterior según normativa SUNAT.",
-  "updatedAt": "2026-12-12T04:23:52.432Z",
+  "updatedAt": "2026-12-15T08:49:20.142Z",
   "firstDate": "2023-01-01",
-  "lastDate": "2026-12-12",
-  "totalCalendarDays": 1442,
+  "lastDate": "2026-12-15",
+  "totalCalendarDays": 1445,
   "rates": {
     "2023-01-01": {
       "compra": 3.808,
@@ -5775,8 +5775,20 @@
       "venta": 3.477
     },
     "2026-12-12": {
-      "compra": 3.469,
-      "venta": 3.477
+      "compra": 3.466,
+      "venta": 3.471
+    },
+    "2026-12-13": {
+      "compra": 3.466,
+      "venta": 3.471
+    },
+    "2026-12-14": {
+      "compra": 3.466,
+      "venta": 3.471
+    },
+    "2026-12-15": {
+      "compra": 3.466,
+      "venta": 3.471
     }
   }
 }
