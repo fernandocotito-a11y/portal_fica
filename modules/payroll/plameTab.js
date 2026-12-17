@@ -178,7 +178,7 @@ function buildPlameRows(year, month) {
       bonificacionExtraord: n2(liq?.gratificacion?.bonoExtra),
       remunPendientes: 0,
       adelanto: n2(calc?.prestamos),
-      otrosDescNoDeduc: 0,
+      otrosDescNoDeduc: n2(calc?.tardanzas),
       snp,
       comisionAfp,
       renta5ta: n2(calc?.renta5ta),
@@ -266,7 +266,7 @@ export function renderPlameTab(root) {
             <tfoot data-tfoot></tfoot>
           </table>
         </div>
-        <p class="text-muted" style="font-size:var(--font-size-xs);margin-top:var(--space-3);">Montos en soles con 2 decimales. “-” indica valor cero/vacío. La liquidación se muestra cuando existe una liquidación registrada en el mes seleccionado. Horas ordinarias = máximo de horas del mes según el horario configurado (días laborables, menos refrigerio y excepciones), menos faltas, permisos, descanso médico, vacaciones y tardanzas/salidas anticipadas; las tardanzas se aproximan a horas completas (hasta 50 min = 1 h).</p>
+        <p class="text-muted" style="font-size:var(--font-size-xs);margin-top:var(--space-3);">Montos en soles con 2 decimales. “-” indica valor cero/vacío. La liquidación se muestra cuando existe una liquidación registrada en el mes seleccionado. Horas ordinarias = máximo de horas del mes según el horario configurado (días laborables, menos refrigerio y excepciones), menos faltas, permisos, descanso médico, vacaciones y tardanzas/salidas anticipadas; las tardanzas se aproximan a horas completas (hasta 50 min = 1 h) y su descuento se muestra en “Otros Desc. No Deduc. Base Imp.”.</p>
       </div>
     </div>`;
 
