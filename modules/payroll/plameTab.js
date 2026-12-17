@@ -9,11 +9,13 @@
 import { payrollService, calcRow, inPeriod } from './payrollService.js';
 import { getBaseSalary } from './salaryHistoryService.js';
 import { attendanceService } from './attendanceService.js';
+import { scheduleService, shiftMinutes } from './scheduleService.js';
 import { liquidationService } from './liquidationService.js';
 import { MESES } from './payrollConfig.js';
-import { num, round2 } from './payrollUtils.js';
-import { plameExporterService } from './plameExporterService.js';
+import { num, round2, isoWeekday } from './payrollUtils.js';
+import { plameExporterService, plameFileBase } from './plameExporterService.js?v=plame-hours-files';
 import { ICONS, escapeHtml, showToast } from '../../js/utils.js';
+import { authService } from '../../services/authService.js';
 
 const Y = new Date().getFullYear();
 const YEARS = [Y - 2, Y - 1, Y, Y + 1];
@@ -37,6 +39,85 @@ function countByType(records, type) {
   return records.filter((r) => r.type === type).length;
 }
 
+function plainHours(v) {
+  const n = Number(v || 0);
+  return Number.isFinite(n) ? String(Math.round(n * 100) / 100) : '0';
+}
+
+/** Tardanza/salida anticipada: hasta 50 min se aproxima a 1 hora; luego horas completas. */
+function tardinessHours(minutes) {
+  const m = Math.max(0, num(minutes));
+  if (!m) return 0;
+  if (m <= 50) return 1;
+  return Math.ceil(m / 60);
+}
+
+const ABSENCE_DAY_TYPES = ['falta', 'descanso_medico', 'vacaciones', 'licencia'];
+
+/**
+ * Horas ordinarias del mes:
+ * - Parte del máximo de horas del mes según el horario vigente de cada día
+ *   (solo días laborables, restando refrigerio y respetando excepciones).
+ * - Descuenta días completos por falta, permiso, descanso médico o vacaciones.
+ * - Descuenta tardanzas/salidas anticipadas aproximadas a horas completas.
+ */
+function calcOrdinaryHours(emp, year, month, recs, baseSalary) {
+  const totalDays = new Date(year, month, 0).getDate();
+  const mm = String(month).padStart(2, '0');
+  const start = String(emp.startDate || '').slice(0, 10);
+  const cese = String(emp.cese || '').slice(0, 10);
+  const byDate = new Map();
+  (recs || []).forEach((r) => {
+    const d = String(r.date || '').slice(0, 10);
+    if (!d) return;
+    if (!byDate.has(d)) byDate.set(d, []);
+    byDate.get(d).push(r);
+  });
+
+  let maxMinutes = 0;
+  let ordinaryMinutes = 0;
+  let deductedTardinessMinutes = 0;
+
+  for (let day = 1; day <= totalDays; day += 1) {
+    const iso = `${year}-${mm}-${String(day).padStart(2, '0')}`;
+    if (start && iso < start) continue;
+    if (cese && iso > cese) continue;
+
+    const s = scheduleService.scheduleFor(iso);
+    if (!s) continue;
+    const workDays = Array.isArray(s.workDays) && s.workDays.length ? s.workDays : [1, 2, 3, 4, 5];
+    if (!workDays.includes(isoWeekday(iso))) continue;
+
+    const dayMinutes = Math.max(0, shiftMinutes(s.entry, s.exit) - num(s.breakMinutes));
+    if (dayMinutes <= 0) continue;
+    maxMinutes += dayMinutes;
+
+    const dayRecs = byDate.get(iso) || [];
+    if (dayRecs.some((r) => ABSENCE_DAY_TYPES.includes(r.type))) continue;
+
+    const normalRecs = dayRecs.filter((r) => (r.type || 'normal') === 'normal');
+    let lateMinutes = 0;
+    normalRecs.forEach((r) => {
+      const c = attendanceService.computeRecord(r, s, baseSalary);
+      lateMinutes += Math.max(0, num(c.tardinessMinutes)) + Math.max(0, num(c.earlyMinutes));
+    });
+
+    let dayOrdinary = dayMinutes;
+    if (lateMinutes > 0) {
+      const applied = Math.min(dayMinutes, tardinessHours(lateMinutes) * 60);
+      dayOrdinary -= applied;
+      deductedTardinessMinutes += applied;
+    }
+    ordinaryMinutes += Math.max(0, dayOrdinary);
+  }
+
+  return {
+    horasMax: round2(maxMinutes / 60),
+    horasOrdin: round2(ordinaryMinutes / 60),
+    tardanzasHoras: round2(deductedTardinessMinutes / 60),
+  };
+}
+
 function liquidationForMonth(employeeId, year, month) {
   const list = liquidationService.list ? liquidationService.list() : [];
   const mm = String(month).padStart(2, '0');
@@ -47,15 +128,17 @@ function liquidationForMonth(employeeId, year, month) {
 function buildPlameRows(year, month) {
   const employees = payrollService.listEmployees().filter((e) => e.active !== false && inPeriod(e, year, month));
   return employees.map((emp) => {
+    const baseSalary = getBaseSalary(emp, year, month);
     const calc = calcRow(emp, payrollService.deriveMonthInputs(emp, year, month), year, month);
-    const att = attendanceService.summarize(emp.id, year, month, getBaseSalary(emp, year, month));
+    const att = attendanceService.summarize(emp.id, year, month, baseSalary);
     const recs = att.records || [];
     const diasPermiso = countByType(recs, 'licencia');
     const diasFalta = countByType(recs, 'falta');
     const diasDescMedico = countByType(recs, 'descanso_medico');
     const diasVacac = countByType(recs, 'vacaciones');
     const diasTrab = Number(calc?.days || 0);
-    const horasOrdin = round2(diasTrab * 8);
+    const ordinary = calcOrdinaryHours(emp, year, month, recs, baseSalary);
+    const horasOrdin = ordinary.horasOrdin;
 
     const liq = liquidationForMonth(emp.id, year, month);
     const isAfp = emp.pensionType === 'AFP';
@@ -77,6 +160,8 @@ function buildPlameRows(year, month) {
       diasDescMedico,
       diasVacac,
       horasOrdin,
+      horasMax: ordinary.horasMax,
+      tardanzasHoras: ordinary.tardanzasHoras,
       remunBasico: n2(calc?.basico),
       bonificacion: n2(calc?.bonificaciones),
       remunVacac: n2(calc?.vacaciones),
@@ -115,7 +200,10 @@ function issuesFor(r) {
   if (r.diasTrab < 0 || r.diasTrab > 31) issues.push('Días trabajados fuera de rango');
   const diasNovedad = r.diasPermiso + r.diasFalta + r.diasDescMedico + r.diasVacac;
   if (diasNovedad > 31) issues.push('Días de novedades desfasados');
-  if (r.horasOrdin < 0 || r.horasOrdin > 31 * 8) issues.push('Horas ordinarias desfasadas');
+  if (r.horasMax === 0) issues.push('Sin horario configurado en el período');
+  if (r.horasOrdin < 0 || (r.horasMax > 0 && r.horasOrdin > r.horasMax + 0.01)) {
+    issues.push('Horas ordinarias superan la jornada máxima del mes');
+  }
   if (!r.docNumber) issues.push('Sin documento');
   if (!r.name) issues.push('Sin nombre');
   return issues;
@@ -137,6 +225,8 @@ export function renderPlameTab(root) {
         <div style="display:flex;gap:var(--space-3);align-items:center;flex-wrap:wrap;">
           <select class="form-input" data-year style="max-width:110px;">${YEARS.map((y) => `<option value="${y}"${y === year ? ' selected' : ''}>${y}</option>`).join('')}</select>
           <select class="form-input" data-month style="max-width:150px;">${MESES.map((m, i) => `<option value="${i + 1}"${i + 1 === month ? ' selected' : ''}>${m}</option>`).join('')}</select>
+          <span class="badge badge--gold" data-file-name title="Nombre sugerido para el PDF de SUNAT" style="font-family:ui-monospace,Consolas,monospace;letter-spacing:.02em;"></span>
+          <button type="button" class="btn btn--sm" data-copy-file title="Copiar nombre sugerido">Copiar nombre</button>
         </div>
       </div>
       <div class="card__body">
@@ -176,7 +266,7 @@ export function renderPlameTab(root) {
             <tfoot data-tfoot></tfoot>
           </table>
         </div>
-        <p class="text-muted" style="font-size:var(--font-size-xs);margin-top:var(--space-3);">Montos en soles con 2 decimales. “-” indica valor cero/vacío. La liquidación se muestra cuando existe una liquidación registrada en el mes seleccionado.</p>
+        <p class="text-muted" style="font-size:var(--font-size-xs);margin-top:var(--space-3);">Montos en soles con 2 decimales. “-” indica valor cero/vacío. La liquidación se muestra cuando existe una liquidación registrada en el mes seleccionado. Horas ordinarias = máximo de horas del mes según el horario configurado (días laborables, menos refrigerio y excepciones), menos faltas, permisos, descanso médico, vacaciones y tardanzas/salidas anticipadas; las tardanzas se aproximan a horas completas (hasta 50 min = 1 h).</p>
       </div>
     </div>`;
 
@@ -186,6 +276,15 @@ export function renderPlameTab(root) {
   const tbody = root.querySelector('[data-tbody]');
   const tfoot = root.querySelector('[data-tfoot]');
   const issuesEl = root.querySelector('[data-issues]');
+  const fileNameEl = root.querySelector('[data-file-name]');
+
+  function updateFileName() {
+    if (fileNameEl) fileNameEl.textContent = plameFileBase({ year, month });
+  }
+  function activeRuc() {
+    const company = authService.activeCompany ? authService.activeCompany() : null;
+    return String(company?.ruc || '').replace(/\D/g, '');
+  }
 
   function getRows() {
     const all = buildPlameRows(year, month);
@@ -229,7 +328,7 @@ export function renderPlameTab(root) {
         <td class="cell-num">${fmtInt(r.diasFalta)}</td>
         <td class="cell-num">${fmtInt(r.diasDescMedico)}</td>
         <td class="cell-num">${fmtInt(r.diasVacac)}</td>
-        <td class="cell-num">${fmtInt(r.horasOrdin)}</td>
+        <td class="cell-num" title="Máx. mes: ${plainHours(r.horasMax)} h · Tardanzas descontadas: ${plainHours(r.tardanzasHoras)} h">${fmtInt(r.horasOrdin)}</td>
         <td class="cell-num">${fmt(r.remunBasico)}</td>
         <td class="cell-num">${fmt(r.bonificacion)}</td>
         <td class="cell-num">${fmt(r.remunVacac)}</td>
@@ -300,31 +399,61 @@ export function renderPlameTab(root) {
     renderIssues(rows);
   }
 
-  yearSel.addEventListener('change', () => { year = Number(yearSel.value); render(); });
-  monthSel.addEventListener('change', () => { month = Number(monthSel.value); render(); });
+  yearSel.addEventListener('change', () => { year = Number(yearSel.value); updateFileName(); render(); });
+  monthSel.addEventListener('change', () => { month = Number(monthSel.value); updateFileName(); render(); });
   searchI.addEventListener('input', () => { search = searchI.value || ''; render(); });
+
+  root.querySelector('[data-copy-file]').addEventListener('click', async () => {
+    const text = plameFileBase({ year, month });
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('Sin portapapeles');
+      await navigator.clipboard.writeText(text);
+      showToast(`Nombre copiado: ${text}`);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(`Nombre copiado: ${text}`);
+      } catch {
+        showToast(`Copia manual: ${text}`, 'error');
+      }
+      ta.remove();
+    }
+  });
 
   root.querySelector('[data-export-csv]').addEventListener('click', () => {
     const rows = getRows();
     if (!rows.length) { showToast('No hay filas para exportar.', 'error'); return; }
     plameExporterService.exportCsv(rows, { year, month });
-    showToast('CSV PLAME generado.');
+    showToast(`CSV generado: ${plameFileBase({ year, month })}.csv`);
   });
   root.querySelector('[data-export-xlsx]').addEventListener('click', async () => {
     const rows = getRows();
     if (!rows.length) { showToast('No hay filas para exportar.', 'error'); return; }
     try {
-      await plameExporterService.exportXlsx(rows, { year, month });
-      showToast('Excel PLAME generado.');
+      const ruc = activeRuc();
+      await plameExporterService.exportXlsx(rows, { year, month }, { ruc });
+      showToast(`Excel generado: ${ruc ? `${ruc}_` : ''}${plameFileBase({ year, month })}.xlsx`);
     } catch (err) { showToast(err.message || String(err), 'error'); }
   });
   root.querySelector('[data-export-jorrem]').addEventListener('click', () => {
     const rows = getRows();
     if (!rows.length) { showToast('No hay filas para exportar.', 'error'); return; }
-    const sourceRows = rows.map((r) => ({ employee: r.employee, calc: r.calc, attendance: r.attendance }));
+    const sourceRows = rows.map((r) => ({
+      employee: r.employee,
+      calc: r.calc,
+      attendance: r.attendance,
+      horasOrdin: r.horasOrdin,
+    }));
     plameExporterService.exportJorRem(sourceRows, { year, month });
     showToast('Archivos PLAME .jor y .rem generados.');
   });
 
+  updateFileName();
   render();
 }

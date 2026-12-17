@@ -6,6 +6,7 @@
    ========================================================================== */
 
 import { sunatExporterService } from './sunatExporterService.js';
+import { MESES } from './payrollConfig.js';
 
 function n2(v) {
   const n = Number(v || 0);
@@ -14,6 +15,12 @@ function n2(v) {
 function fmt(v) {
   const n = n2(v);
   return n === 0 ? '' : n.toFixed(2);
+}
+
+/** Nombre base sugerido para declaración / PDF SUNAT: DJ_PLAME_NOVIEMBRE_2026. */
+export function plameFileBase(period) {
+  const monthName = MESES[Number(period.month) - 1] || String(period.month);
+  return `DJ_PLAME_${monthName.toUpperCase()}_${period.year}`;
 }
 
 const HEADERS = [
@@ -77,10 +84,10 @@ export const plameExporterService = {
       return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     }).join(','));
     const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-    downloadBlob(`PLAME_${period.year}${String(period.month).padStart(2, '0')}.csv`, blob);
+    downloadBlob(`${plameFileBase(period)}.csv`, blob);
   },
 
-  async exportXlsx(rows, period) {
+  async exportXlsx(rows, period, options = {}) {
     const XLSX = await ensureXlsx();
     const aoa = [HEADERS, ...rows.map(rowToArray)];
     const totals = this.totals(rows);
@@ -97,7 +104,9 @@ export const plameExporterService = {
     ws['!cols'] = HEADERS.map((h) => ({ wch: Math.max(10, h.length + 2) }));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'PLAME');
-    XLSX.writeFile(wb, `PLAME_${period.year}${String(period.month).padStart(2, '0')}.xlsx`);
+    const ruc = String(options.ruc || '').replace(/\D/g, '');
+    const prefix = ruc ? `${ruc}_` : '';
+    XLSX.writeFile(wb, `${prefix}${plameFileBase(period)}.xlsx`);
   },
 
   exportJorRem(sourceRows, period) {

@@ -33,12 +33,12 @@ export const sunatExporterService = {
    */
   buildJor(rows, period) {
     const lines = [`JOR|${yyyymm(period)}`];
-    rows.forEach(({ employee, calc, attendance }) => {
+    rows.forEach(({ employee, calc, attendance, horasOrdin }) => {
       const att = attendance || {};
       const diasLab = Math.round(calc?.days ?? 30);
       const diasSubsidiados = att.absentWithPay || 0; // descansos médicos con goce
       const diasNoLab = att.absentWithoutPay || 0; // no laborados sin goce
-      const horasOrd = diasLab * 8;
+      const horasOrd = Number.isFinite(Number(horasOrdin)) ? Number(horasOrdin) : diasLab * 8;
       const horasExtra = Math.round(((att.extraMinutes || 0) / 60) * 100) / 100;
       lines.push(
         [
