@@ -142,8 +142,8 @@ function buildPlameRows(year, month) {
 
     const liq = liquidationForMonth(emp.id, year, month);
     const isAfp = emp.pensionType === 'AFP';
-    const snp = isAfp ? 0 : n2(calc?.pension);
-    const sppObligatoria = isAfp ? n2(calc?.afpPension) : 0;
+    const snp = isAfp ? 0 : n2(calc?.onp);
+    const sppObligatoria = isAfp ? n2(calc?.afpFondo) : 0;
     const comisionAfp = isAfp ? n2(calc?.afpComision) : 0;
     const primaSeguroAfp = isAfp ? n2(calc?.afpSeguro) : 0;
 
