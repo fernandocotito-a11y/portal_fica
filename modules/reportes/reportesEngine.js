@@ -136,7 +136,7 @@ function sumRetention(rows, kind) {
     .reduce((acc, r) => acc + Number(r.monto_retenido || 0), 0));
 }
 
-function estimatePayroll(employees, periodRow, year, month, today) {
+function estimatePayroll(employees, periodRow, year, month, today, salaryRows = []) {
   const active = (employees || []).filter((e) => e.active !== false && activeInMonth(e, year, month));
   let headcount = active.length;
   const rows = periodRow?.rows && typeof periodRow.rows === 'object' ? periodRow.rows : {};
@@ -251,7 +251,7 @@ export function buildCompanyReport(company, raw, year) {
     const retentionRows = retIndex.get(period) || [];
     const percepcionesMes = sumRetention(retentionRows, 'percepcion');
     const retencionesMes = sumRetention(retentionRows, 'retencion');
-    const payroll = estimatePayroll(employees, periodByMonth.get(month), y, month, today);
+    const payroll = estimatePayroll(employees, periodByMonth.get(month), y, month, today, salaryRows);
 
     const ov = declByMonth.get(month) || {};
     const fechaVencimiento = ov.fecha_vencimiento || defaultVencimiento(y, month, company.ruc);

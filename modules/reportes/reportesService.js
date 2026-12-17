@@ -16,7 +16,7 @@ import { authService } from '../../services/authService.js';
 import { isSolarized } from '../compras/comprasConfig.js';
 import { exchangeRateService } from '../compras/exchangeRateService.js';
 import { legalParamsService } from '../../services/legalParamsService.js';
-import { buildCompanyReport } from './reportesEngine.js?v=rep-emitido';
+import { buildCompanyReport } from './reportesEngine.js?v=rep-salary-fix';
 
 const PAGE_SIZE = 1000;
 

@@ -111,7 +111,7 @@ const routes = [
     guard: 'auth',
     company: true,
     permission: 'reportes',
-    loader: () => import('../modules/reportes/reportesView.js?v=rep-emitido'),
+    loader: () => import('../modules/reportes/reportesView.js?v=rep-salary-fix'),
   },
   {
     pattern: /^\/module\/([\w-]+)\/?$/,
