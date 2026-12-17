@@ -34,6 +34,9 @@ const money = (v) => {
 };
 const raw2 = (v) => Number(v || 0).toFixed(2);
 
+/** Nombre base sugerido para declaración / PDF SUNAT: DJ_PDT621_NOVIEMBRE_2026. */
+const pdtFileBase = (m) => `DJ_PDT621_${String(MONTHS[m.mes - 1] || m.mes).toUpperCase()}_${m.anio}`;
+
 /* Filas de la matriz anual (reporte completo). */
 const MATRIX_ROWS = [
   { section: 'IGV' },
@@ -663,6 +666,8 @@ export function render(root) {
               ${state.data.timeline.months.map((x) => `<option value="${x.mes}"${x.mes === m.mes ? ' selected' : ''}>${escapeHtml(MONTHS[x.mes - 1])} ${x.anio}</option>`).join('')}
             </select>
           </div>
+          <span class="badge badge--gold" data-pdt-file-name title="Nombre sugerido para el PDF / declaración SUNAT" style="font-family:ui-monospace,Consolas,monospace;letter-spacing:.02em;">${escapeHtml(pdtFileBase(m))}</span>
+          <button type="button" class="btn btn--sm" data-copy-pdt-file="${m.mes}" title="Copiar nombre sugerido">Copiar nombre</button>
           <div style="display:flex;align-items:center;gap:var(--space-2);">
             <span class="badge ${st.cls}"><span class="badge__dot"></span>${st.label}</span>
             <span class="text-muted" style="font-size:var(--font-size-sm);">Vence ${m.fechaVencimiento || '—'}${m.fechaDeclaracion ? ` · Declarado ${m.fechaDeclaracion}` : ''}${m.fechaPago ? ` · Pagado en SUNAT ${m.fechaPago}` : ''}</span>
@@ -1170,14 +1175,16 @@ export function render(root) {
             r.tributo ? pdtCellValue(r.tributo, m) : '',
           ];
         });
-        await downloadXlsx(`PDT_621_${m.anio}${String(m.mes).padStart(2, '0')}.xlsx`, [{
+        const ruc = String(company?.ruc || '').replace(/\D/g, '');
+        const fileName = `${ruc ? `${ruc}_` : ''}${pdtFileBase(m)}.xlsx`;
+        await downloadXlsx(fileName, [{
           name: `621 ${MONTHS[m.mes - 1]} ${m.anio}`,
           headers: ['Concepto', 'Casilla base', 'Base', 'Casilla tributo', 'Tributo'],
           rows,
           widths: [46, 14, 16, 16, 16],
           numberFormat: '#,##0.00;(#,##0.00)',
         }]);
-        showToast(`Excel de la ficha 621 generado para ${MONTHS[m.mes - 1]} ${m.anio}.`);
+        showToast(`Excel generado: ${fileName}`);
       } catch (err) {
         showToast(err.message || String(err), 'error');
       }
@@ -1206,6 +1213,18 @@ export function render(root) {
 
     const syncCrono = e.target.closest('[data-sync-crono]');
     if (syncCrono) { syncCronograma(syncCrono); return; }
+
+    const copyFileNameBtn = e.target.closest('[data-copy-pdt-file]');
+    if (copyFileNameBtn) {
+      const m = state.data.timeline.months.find((x) => x.mes === Number(copyFileNameBtn.dataset.copyPdtFile));
+      if (m) {
+        const name = pdtFileBase(m);
+        copyText(name).then((ok) => {
+          showToast(ok ? `Nombre copiado: ${name}` : 'No se pudo copiar el nombre.', ok ? 'success' : 'error');
+        });
+      }
+      return;
+    }
 
     const copyBtn = e.target.closest('[data-copy-pdt]');
     if (copyBtn) {

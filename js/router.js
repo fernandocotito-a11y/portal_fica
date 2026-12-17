@@ -104,7 +104,7 @@ const routes = [
     guard: 'auth',
     company: true,
     permission: 'declaraciones',
-    loader: () => import('../modules/declaraciones/declaracionesView.js?v=decl-stats2'),
+    loader: () => import('../modules/declaraciones/declaracionesView.js?v=decl-pdt621-name'),
   },
   {
     pattern: /^\/reportes\/?$/,
