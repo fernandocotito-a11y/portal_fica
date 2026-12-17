@@ -113,7 +113,7 @@ function calcOrdinaryHours(emp, year, month, recs, baseSalary) {
 
   return {
     horasMax: round2(maxMinutes / 60),
-    horasOrdin: round2(ordinaryMinutes / 60),
+    horasOrdin: Math.round(ordinaryMinutes / 60),
     tardanzasHoras: round2(deductedTardinessMinutes / 60),
   };
 }
