@@ -34,6 +34,16 @@ const money = (v) => {
   return n < 0 ? `(${fmt(Math.abs(n))})` : fmt(n);
 };
 const raw2 = (v) => Number(v || 0).toFixed(2);
+const roundInt = (v) => {
+  const n = Number(v || 0);
+  if (!Number.isFinite(n)) return 0;
+  return Math.sign(n) * Math.round(Math.abs(n));
+};
+const fmtInt = (v) => roundInt(v).toLocaleString('es-PE', { maximumFractionDigits: 0 });
+const moneyInt = (v) => {
+  const n = roundInt(v);
+  return n < 0 ? `(${Math.abs(n).toLocaleString('es-PE')})` : n.toLocaleString('es-PE');
+};
 
 /** Nombre base sugerido para declaración / PDF SUNAT: DJ_PDT621_NOVIEMBRE_2026. */
 const pdtFileBase = (m) => `DJ_PDT621_${String(MONTHS[m.mes - 1] || m.mes).toUpperCase()}_${m.anio}`;
@@ -540,14 +550,21 @@ export function render(root) {
     const v = pdtCellValue(cell, m);
     if (cell.fmt === 'pct') return pct(v);
     if (cell.fmt === 'raw') return v.toFixed(4);
-    return money(v);
+    return moneyInt(v);
   }
 
   function pdtCellRaw(cell, m) {
     const v = pdtCellValue(cell, m);
     if (cell.fmt === 'pct') return (v * 100).toFixed(2);
     if (cell.fmt === 'raw') return v.toFixed(4);
-    return v.toFixed(2);
+    return String(roundInt(v));
+  }
+
+  function pdtCellExcelValue(cell, m) {
+    const v = pdtCellValue(cell, m);
+    if (cell.fmt === 'raw') return v.toFixed(4);
+    if (cell.fmt === 'pct') return `${(v * 100).toFixed(2)}%`;
+    return roundInt(v);
   }
 
   function pdtCellHtml(cell, m) {
@@ -577,7 +594,7 @@ export function render(root) {
       </table>
     </div>
     <div class="text-muted" style="padding:var(--space-3);font-size:var(--font-size-xs);border-top:1px solid var(--color-border);">
-      El número de casilla aparece en dorado dentro de cada columna. Los descuentos y notas de crédito se muestran aparte en 102 (base) y 103 (IGV).
+      El número de casilla aparece en dorado dentro de cada columna. Los importes se muestran redondeados al entero más cercano porque SUNAT no permite ingresar decimales; el coeficiente (380) y el porcentaje (315) conservan sus decimales. Los descuentos y notas de crédito se muestran aparte en 102 (base) y 103 (IGV).
     </div>`;
   }
 
@@ -595,7 +612,7 @@ export function render(root) {
     ];
     return lines.map((l) => {
       const v = Number(l.value || 0);
-      const text = l.minus ? (v === 0 ? '0.00' : `(${fmt(Math.abs(v))})`) : money(v);
+      const text = l.minus ? (roundInt(v) === 0 ? '0' : `(${fmtInt(Math.abs(v))})`) : moneyInt(v);
       return `<tr class="${l.hl ? 'row-hl' : ''}">
         <td${l.strong ? ' style="font-weight:600;"' : ''}>${escapeHtml(l.label)}</td>
         <td class="cell-num${l.strong ? ' cell-strong' : ''}">${text}</td>
@@ -1171,9 +1188,9 @@ export function render(root) {
           return [
             r.label,
             r.base?.casilla || '',
-            r.base ? pdtCellValue(r.base, m) : '',
+            r.base ? pdtCellExcelValue(r.base, m) : '',
             r.tributo?.casilla || '',
-            r.tributo ? pdtCellValue(r.tributo, m) : '',
+            r.tributo ? pdtCellExcelValue(r.tributo, m) : '',
           ];
         });
         const ruc = String(company?.ruc || '').replace(/\D/g, '');
@@ -1183,7 +1200,7 @@ export function render(root) {
           headers: ['Concepto', 'Casilla base', 'Base', 'Casilla tributo', 'Tributo'],
           rows,
           widths: [46, 14, 16, 16, 16],
-          numberFormat: '#,##0.00;(#,##0.00)',
+          numberFormat: '#,##0;(#,##0)',
         }]);
         showToast(`Excel generado: ${fileName}`);
       } catch (err) {
