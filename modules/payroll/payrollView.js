@@ -30,7 +30,7 @@ import { renderBenefitsTab } from './benefitsTab.js';
 import { renderLiquidationTab } from './liquidationTab.js';
 import { renderExportTab } from './exportTab.js?v=afpnet-pick';
 import { renderAuditTab } from './auditTab.js';
-import { renderPlameTab } from './plameTab.js?v=plame-hours-int';
+import { renderPlameTab } from './plameTab.js?v=plame-hours-maxint';
 import { renderAfpTab } from './afpTab.js';
 import { afpRatesService } from './afpRatesService.js';
 import { paramsService } from './paramsService.js';
