@@ -14,10 +14,10 @@ import { round2 } from '../declaraciones/declaracionesEngine.js';
 import { ICONS, escapeHtml, showToast } from '../../js/utils.js';
 import { downloadXlsx } from '../../js/exportUtils.js';
 import { toCsvText } from '../compras/sireParser.js';
-import { reportesService } from './reportesService.js';
+import { reportesService } from './reportesService.js?v=rep-emitido';
 import {
   companyPosition, sumPositions, simulateInvoice,
-} from './reportesEngine.js';
+} from './reportesEngine.js?v=rep-emitido';
 import {
   CHART_COLORS, groupedBarChart, stackedBarChart, payrollComboChart,
 } from './reportesCharts.js';

@@ -16,7 +16,7 @@ import { authService } from '../../services/authService.js';
 import { isSolarized } from '../compras/comprasConfig.js';
 import { exchangeRateService } from '../compras/exchangeRateService.js';
 import { legalParamsService } from '../../services/legalParamsService.js';
-import { buildCompanyReport } from './reportesEngine.js';
+import { buildCompanyReport } from './reportesEngine.js?v=rep-emitido';
 
 const PAGE_SIZE = 1000;
 
@@ -126,7 +126,7 @@ export const reportesService = {
       ), warnings),
       safeFetch('Retenciones y percepciones', () => fetchAll(
         'tax_retention_records',
-        'id,company_id,kind,period,monto_retenido,total_comprobante,importe_pagado,monto_neto,comprobante_serie,comprobante_numero,agente_nombre,receptor_nombre',
+        'id,company_id,kind,period,estado,monto_retenido,total_comprobante,importe_pagado,monto_neto,comprobante_serie,comprobante_numero,agente_nombre,receptor_nombre',
         yearTax,
       ), warnings),
       safeFetch('Planillas · colaboradores', () => fetchAll(

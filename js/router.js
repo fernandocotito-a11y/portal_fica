@@ -83,7 +83,7 @@ const routes = [
     guard: 'auth',
     company: true,
     permission: 'retenciones',
-    loader: () => import('../modules/retencion/retencionView.js?v=ret-ruc-receptor-only'),
+    loader: () => import('../modules/retencion/retencionView.js?v=ret-emitido'),
   },
   {
     pattern: /^\/honorarios\/?$/,
@@ -104,14 +104,14 @@ const routes = [
     guard: 'auth',
     company: true,
     permission: 'declaraciones',
-    loader: () => import('../modules/declaraciones/declaracionesView.js?v=decl-pdt621-name'),
+    loader: () => import('../modules/declaraciones/declaracionesView.js?v=decl-emitido'),
   },
   {
     pattern: /^\/reportes\/?$/,
     guard: 'auth',
     company: true,
     permission: 'reportes',
-    loader: () => import('../modules/reportes/reportesView.js'),
+    loader: () => import('../modules/reportes/reportesView.js?v=rep-emitido'),
   },
   {
     pattern: /^\/module\/([\w-]+)\/?$/,

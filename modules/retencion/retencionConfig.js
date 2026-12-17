@@ -47,3 +47,8 @@ export function recordToReportRow(rec) {
 export function kindLabel(kind) {
   return (KINDS[kind] || {}).label || kind || '—';
 }
+
+/** Solo los comprobantes EMITIDOS suman en totales, declaraciones y reportes. */
+export function isEmittedRetention(rec) {
+  return String(rec?.estado || '').trim().toUpperCase() === 'EMITIDO';
+}

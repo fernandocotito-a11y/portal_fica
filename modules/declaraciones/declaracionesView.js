@@ -13,9 +13,10 @@
    (18% / 10.5% / 10% / otras) según cada comprobante.
    ========================================================================== */
 
-import { declaracionesService } from './declaracionesService.js';
+import { declaracionesService } from './declaracionesService.js?v=decl-emitido';
 import { authService } from '../../services/authService.js';
-import { retencionService } from '../retencion/retencionService.js';
+import { retencionService } from '../retencion/retencionService.js?v=ret-emitido';
+import { isEmittedRetention } from '../retencion/retencionConfig.js?v=ret-emitido';
 import { MONTHS, docTypeLabel } from '../compras/comprasConfig.js';
 import { toCsvText } from '../compras/sireParser.js';
 import { ICONS, escapeHtml, showToast } from '../../js/utils.js';
@@ -654,8 +655,8 @@ export function render(root) {
     const m = state.data.timeline.months.find((x) => x.mes === state.pdtMes) || state.data.timeline.months[0];
     const st = statusInfo(m);
     const period = `${m.anio}${String(m.mes).padStart(2, '0')}`;
-    const retRows = retencionService.list('retencion', { period });
-    const perRows = retencionService.list('percepcion', { period });
+    const retRows = retencionService.list('retencion', { period }).filter(isEmittedRetention);
+    const perRows = retencionService.list('percepcion', { period }).filter(isEmittedRetention);
     content.innerHTML = `
       <div class="card" style="margin-bottom:var(--space-4);">
         <div class="card__body" style="display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:flex-end;">
@@ -690,8 +691,8 @@ export function render(root) {
           <button type="button" class="btn" data-fv621-txt="percepcion" data-fv621-mes="${m.mes}" title="Archivo plano para la casilla 171 del FV 621">${ICONS.arrowRight} TXT percepciones · casilla 171</button>
           <button type="button" class="btn" data-fv621-xlsx data-fv621-mes="${m.mes}" title="Excel con todas las casillas del 621 para revisión o copia">${ICONS.arrowRight} Excel ficha 621</button>
           <span class="text-muted" style="font-size:var(--font-size-sm);">
-            Retenciones: ${retRows.length} registro(s) · S/ ${fmt(m.retencionesMes)} ·
-            Percepciones: ${perRows.length} registro(s) · S/ ${fmt(m.percepcionesMes)}
+            Retenciones EMITIDAS: ${retRows.length} registro(s) · S/ ${fmt(m.retencionesMes)} ·
+            Percepciones EMITIDAS: ${perRows.length} registro(s) · S/ ${fmt(m.percepcionesMes)}
           </span>
         </div>
       </div>
@@ -1136,9 +1137,9 @@ export function render(root) {
       const m = state.data?.timeline?.months?.find((x) => x.mes === mes);
       if (!m) return;
       const period = `${m.anio}${String(m.mes).padStart(2, '0')}`;
-      const rows = retencionService.list(kind, { period });
+      const rows = retencionService.list(kind, { period }).filter(isEmittedRetention);
       if (!rows.length) {
-        showToast(`No hay ${kind === 'percepcion' ? 'percepciones' : 'retenciones'} importadas para ${MONTHS[m.mes - 1]} ${m.anio}.`, 'error');
+        showToast(`No hay ${kind === 'percepcion' ? 'percepciones' : 'retenciones'} EMITIDAS importadas para ${MONTHS[m.mes - 1]} ${m.anio}.`, 'error');
         return;
       }
       try {

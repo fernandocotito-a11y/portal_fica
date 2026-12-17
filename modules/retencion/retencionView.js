@@ -8,9 +8,9 @@
      4. Resumen       Totales mensuales por tipo y exportación.
    ========================================================================== */
 
-import { retencionService } from './retencionService.js';
-import { parseRetencionFiles } from './retencionParser.js';
-import { kindLabel } from './retencionConfig.js';
+import { retencionService } from './retencionService.js?v=ret-emitido';
+import { parseRetencionFiles } from './retencionParser.js?v=ret-emitido';
+import { kindLabel, isEmittedRetention } from './retencionConfig.js?v=ret-emitido';
 import { periodLabel, periodToInput, inputToPeriod } from '../compras/comprasConfig.js';
 import { authService } from '../../services/authService.js';
 import { ICONS, escapeHtml, showToast, confirmDialog } from '../../js/utils.js';
@@ -115,14 +115,11 @@ export function render(root) {
   }
 
   function statsHtml(kind) {
-    const rows = retencionService.list(kind, { period: state.period });
-    const comprobantes = new Set(rows.map((r) => `${r.comprobante_serie}|${r.comprobante_numero}`)).size;
-    const total = rows.reduce((a, r) => a + Number(r.monto_retenido || 0), 0);
-    const base = rows.reduce((a, r) => a + Number(r.total_comprobante || 0), 0);
+    const s = retencionService.summary(kind, state.period);
     return `
-      <div class="stat-card"><span class="stat-card__icon">${ICONS.briefcase}</span><div><div class="stat-card__value">${comprobantes}</div><div class="stat-card__label">Comprobantes ${kind === 'percepcion' ? 'de percepción' : 'de retención'}</div></div></div>
-      <div class="stat-card"><span class="stat-card__icon">${ICONS.building}</span><div><div class="stat-card__value">${num(base)}</div><div class="stat-card__label">Base (total comprobantes)</div></div></div>
-      <div class="stat-card"><span class="stat-card__icon">${ICONS.arrowRight}</span><div><div class="stat-card__value">${num(total)}</div><div class="stat-card__label">Total ${kind === 'percepcion' ? 'percibido' : 'retenido'}</div></div></div>`;
+      <div class="stat-card"><span class="stat-card__icon">${ICONS.briefcase}</span><div><div class="stat-card__value">${s.comprobantes}</div><div class="stat-card__label">Comprobantes ${kind === 'percepcion' ? 'de percepción' : 'de retención'} EMITIDOS</div></div></div>
+      <div class="stat-card"><span class="stat-card__icon">${ICONS.building}</span><div><div class="stat-card__value">${num(s.base)}</div><div class="stat-card__label">Base (total comprobantes EMITIDOS)</div></div></div>
+      <div class="stat-card"><span class="stat-card__icon">${ICONS.arrowRight}</span><div><div class="stat-card__value">${num(s.retenido)}</div><div class="stat-card__label">Total ${kind === 'percepcion' ? 'percibido' : 'retenido'} EMITIDO</div></div></div>`;
   }
 
   function registryRowsHtml(rows) {
@@ -218,7 +215,7 @@ export function render(root) {
               <label class="form-label">Estado</label>
               <select class="form-input" data-filter-estado>
                 <option value="">Todos</option>
-                ${['EMITIDO', 'BAJA', 'ANULADO', 'OTROS'].map((e) => `<option value="${e}"${state.estado === e ? ' selected' : ''}>${e}</option>`).join('')}
+                ${['EMITIDO', 'REVERTIDO', 'BAJA', 'ANULADO', 'OTROS'].map((e) => `<option value="${e}"${state.estado === e ? ' selected' : ''}>${e}</option>`).join('')}
               </select>
             </div>
             <button type="button" class="btn" data-clear-period style="color:var(--color-danger);border-color:var(--color-danger);">${ICONS.trash} Limpiar mes</button>
@@ -370,7 +367,7 @@ export function render(root) {
       </div>
       <div class="card">
         <div class="card__header">
-          <div><h3 class="card__title">Resumen mensual ${year}</h3><p class="card__subtitle">Base y monto retenido/percibido por mes.</p></div>
+          <div><h3 class="card__title">Resumen mensual ${year}</h3><p class="card__subtitle">Base y monto retenido/percibido por mes (solo comprobantes EMITIDOS).</p></div>
           <div style="display:flex;gap:var(--space-2);align-items:center;">
             <select class="form-input" data-summary-year style="max-width:130px;">${summaryYearOptions().map((y) => `<option value="${y}"${y === year ? ' selected' : ''}>${y}</option>`).join('')}</select>
             <button type="button" class="btn" data-export-summary-excel>${ICONS.arrowRight} Exportar Excel</button>
@@ -583,8 +580,8 @@ export function render(root) {
     if (e.target.closest('[data-reset-import]')) { state.parsed = null; state.importStatus = ''; renderContent(); return; }
 
     if (e.target.closest('[data-export-621]')) {
-      const rows = filteredRows(state.tab);
-      if (!rows.length) { showToast('No hay registros para exportar con los filtros actuales.', 'error'); return; }
+      const rows = filteredRows(state.tab).filter(isEmittedRetention);
+      if (!rows.length) { showToast('No hay registros EMITIDOS para exportar con los filtros actuales.', 'error'); return; }
       try {
         const res = retencionService.downloadFv621Txt(state.tab, rows, {
           ruc: company.ruc,

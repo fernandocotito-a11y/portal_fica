@@ -8,12 +8,12 @@
 
 import { supabase } from '../../js/supabase.js';
 import { authService } from '../../services/authService.js';
-import { EXPORT_HEADERS, recordToReportRow } from './retencionConfig.js';
-import { dedupeKey } from './retencionParser.js';
+import { EXPORT_HEADERS, recordToReportRow, isEmittedRetention } from './retencionConfig.js?v=ret-emitido';
+import { dedupeKey } from './retencionParser.js?v=ret-emitido';
 import { toCsvText } from '../compras/sireParser.js';
 import { periodLabel } from '../compras/comprasConfig.js';
 import { downloadXlsx as downloadWorkbook } from '../../js/exportUtils.js';
-import { buildFv621Txt } from './fv621.js';
+import { buildFv621Txt } from './fv621.js?v=ret-emitido';
 
 let records = [];
 let mode = 'unknown'; // 'remote' | 'local'
@@ -96,6 +96,7 @@ function cleanRecord(rec) {
   delete out.company_id;
   delete out.created_by;
   out.raw = out.raw && typeof out.raw === 'object' ? out.raw : {};
+  if ('estado' in out) out.estado = String(out.estado || '').trim().toUpperCase();
   ['comprobante_fecha', 'doc_fecha'].forEach((field) => {
     const value = String(out[field] || '').slice(0, 10);
     out[field] = /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
@@ -265,7 +266,7 @@ export const retencionService = {
   },
 
   summary(kind, period) {
-    const rows = this.list(kind, { period });
+    const rows = this.list(kind, { period }).filter(isEmittedRetention);
     const comprobantes = new Set(rows.map((r) => `${r.comprobante_serie}|${r.comprobante_numero}`));
     const s = { count: rows.length, comprobantes: comprobantes.size, base: 0, pagado: 0, retenido: 0, neto: 0 };
     rows.forEach((r) => {

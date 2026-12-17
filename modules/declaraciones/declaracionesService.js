@@ -12,7 +12,7 @@ import { supabase } from '../../js/supabase.js';
 import { authService } from '../../services/authService.js';
 import { legalParamsService } from '../../services/legalParamsService.js';
 import { taxService } from '../compras/taxService.js';
-import { retencionService } from '../retencion/retencionService.js';
+import { retencionService } from '../retencion/retencionService.js?v=ret-emitido';
 import { baseGravadaOf, igvOf, isSolarized, signedTaxAmount } from '../compras/comprasConfig.js';
 import { exchangeRateService } from '../compras/exchangeRateService.js';
 import {

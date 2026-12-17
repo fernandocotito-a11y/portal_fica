@@ -24,6 +24,7 @@ import {
 import {
   round2, recalculateAnnualTimeline, annualTotals,
 } from '../declaraciones/declaracionesEngine.js';
+import { isEmittedRetention } from '../retencion/retencionConfig.js?v=ret-emitido';
 import { vencimientoFor } from '../declaraciones/cronogramaService.js';
 import { getRmv } from '../payroll/payrollConfig.js';
 import { getUit } from '../../js/legalParams.js';
@@ -131,7 +132,7 @@ function indexRetentionRows(rows) {
 
 function sumRetention(rows, kind) {
   return round2((rows || [])
-    .filter((r) => r.kind === kind)
+    .filter((r) => r.kind === kind && isEmittedRetention(r))
     .reduce((acc, r) => acc + Number(r.monto_retenido || 0), 0));
 }
 

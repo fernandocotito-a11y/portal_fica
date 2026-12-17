@@ -23,6 +23,8 @@
    https://orientacion.sunat.gob.pe/7173-07-macro-para-informacion-de-retenciones-y-percepciones-fv-621
    ========================================================================== */
 
+import { isEmittedRetention } from './retencionConfig.js?v=ret-emitido';
+
 /** Quita tildes y normaliza espacios para comparar textos. */
 function norm(value) {
   return String(value ?? '')
@@ -116,8 +118,10 @@ function comprobanteKey(rec) {
  */
 export function buildFv621Txt(kind, rows, options = {}) {
   const type = kind === 'percepcion' ? 'percepcion' : 'retencion';
-  const list = Array.isArray(rows) ? rows.filter(Boolean) : [];
-  const period = periodOf(list, options.period);
+  const source = Array.isArray(rows) ? rows.filter(Boolean) : [];
+  const list = source.filter(isEmittedRetention);
+  const ignoredNonEmitted = source.length - list.length;
+  const period = periodOf(source, options.period);
   if (!period) {
     throw new Error('No se pudo determinar el período (AAAAMM) de los registros.');
   }
@@ -212,7 +216,8 @@ export function buildFv621Txt(kind, rows, options = {}) {
     const detail = skipped.length
       ? ` Se omitieron ${skipped.length} registro(s): ${[...new Set(skipped.flatMap((s) => s.missing))].join(', ')}.`
       : '';
-    throw new Error(`No hay registros válidos para generar el TXT de ${type === 'percepcion' ? 'percepciones' : 'retenciones'}.${detail}`);
+    const ignored = ignoredNonEmitted ? ` Se excluyeron ${ignoredNonEmitted} registro(s) no EMITIDO(s).` : '';
+    throw new Error(`No hay registros válidos para generar el TXT de ${type === 'percepcion' ? 'percepciones' : 'retenciones'}.${detail}${ignored}`);
   }
 
   const total = lines.reduce((sum, line) => sum + Number(line.split('|')[4] || 0), 0);
@@ -222,6 +227,9 @@ export function buildFv621Txt(kind, rows, options = {}) {
   }
   if (skipped.length) {
     warnings.push(`${skipped.length} registro(s) se omitieron por datos incompletos: ${[...new Set(skipped.flatMap((s) => s.missing))].join(', ')}.`);
+  }
+  if (ignoredNonEmitted) {
+    warnings.push(`${ignoredNonEmitted} registro(s) no EMITIDO(s) se excluyeron del TXT.`);
   }
 
   return {
